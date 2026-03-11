@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚌 Rastreamento de Ônibus Rio</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            width: 350px;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 100;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        
+        .controls {
+            padding: 15px;
+            flex-shrink: 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 13px;
+        }
+        
+        .search-box {
+            display: flex;
+            gap: 8px;
+        }
+        
+        input[type="text"],
+        input[type="number"],
+        select {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #ff5252;
+            transform: translateY(-2px);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .linhas-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .linha-btn {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+        
+        .linha-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+        
+        .linha-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+        
+        .status-panel {
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            flex-shrink: 0;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 13px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .status-value {
+            color: #667eea;
+            font-weight: 700;
+        }
+        
+        .buses-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+        
+        .bus-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid #667eea;
+        }
+        
+        .bus-item:hover {
+            background: #f5f5f5;
+        }
+        
+        .bus-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        
+        .bus-number {
+            font-weight: 700;
+            color: #333;
+            font-size: 13px;
+        }
+        
+        .bus-speed {
+            font-size: 12px;
+            color: #666;
+            background: #f0f0f0;
+            padding: 2px 8px;
+            border-radius: 3px;
+        }
+        
+        .bus-speed.parado {
+            background: #ffebee;
+            color: #c62828;
+        }
+        
+        .bus-info {
+            font-size: 12px;
+            color: #888;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .bus-sentido {
+            font-size: 11px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 30px 15px;
+            color: #888;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .status-badge.conectado {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+        
+        .status-badge.desconectado {
+            background: #ffcdd2;
+            color: #c62828;
+        }
+        
+        .status-badge.monitorando {
+            background: #bbdefb;
+            color: #1565c0;
+        }
+        
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 10px;
+            display: none;
+        }
+        
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 10px;
+            display: none;
+        }
+        
+        .info-badge {
+            display: inline-block;
+            background: #e3f2fd;
+            color: #1565c0;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            margin-left: 5px;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 40vh;
+            }
+            
+            .container {
+                flex-direction: column;
+            }
+            
+            .map-container {
+                height: 60vh;
+            }
+            
+            .linhas-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="header">
+                <h1>🚌 Ônibus Rio</h1>
+                <p>Rastreamento em Tempo Real</p>
+            </div>
+            
+            <div class="controls">
+                <div id="statusBadge" class="status-badge desconectado">
+                    ● Desconectado
+                </div>
+                
+                <div id="errorMessage" class="error-message"></div>
+                <div id="successMessage" class="success-message"></div>
+                
+                <div class="control-group">
+                    <label>🔎 Selecionadas:</label>
+                    <div style="background: #f0f0f0; padding: 10px; border-radius: 6px; min-height: 35px; font-weight: 600; color: #667eea;">
+                        <span id="selectedDisplay">Nenhuma linha selecionada</span>
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <label>📊 Linhas Disponíveis (clique para selecionar):</label>
+                    <div class="linhas-grid" id="linhasGrid"></div>
+                    <small style="color: #888; margin-top: 5px; display: block;">
+                        ℹ️ Você pode selecionar <strong>múltiplas linhas</strong>
+                    </small>
+                </div>
+                
+                <div class="control-group">
+                    <label>⏱️ Intervalo de Atualização (segundos):</label>
+                    <input type="number" id="intervaloInput" value="10" min="5" max="60" step="5">
+                </div>
+                
+                <div style="display: flex; gap: 8px;">
+                    <div style="color: #667eea; font-size: 12px; padding: 10px; background: #f0f0f0; border-radius: 6px; text-align: center; flex: 1; font-weight: 600;">
+                        <i class="fas fa-info-circle"></i> Monitoramento 100% automático ao selecionar
+                    </div>
+                </div>
+            </div>
+            
+            <div class="status-panel">
+                <div class="status-item">
+                    <span class="status-label">📍 Linha:</span>
+                    <span class="status-value" id="statusLinha">-</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">🚌 Ônibus:</span>
+                    <span class="status-value" id="statusOnibus">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">📊 Registros:</span>
+                    <span class="status-value" id="statusRegistros">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">🕐 Atualizado:</span>
+                    <span class="status-value" id="statusTempo">--:--:--</span>
+                </div>
+            </div>
+            
+            <div class="buses-list" id="busesList">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    Aguardando seleção...
+                </div>
+            </div>
+        </div>
+        
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+    
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <!-- Leaflet -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Variáveis globais
+        let map;
+        let socket;
+        let markersLayer;
+        let routesLayer;
+        let selectedLinhas = [];  // Array de linhas selecionadas
+        let busMarkers = {};
+        let isMonitoring = false;
+        
+        // Inicializar mapa
+        function initMap() {
+            map = L.map('map').setView([-22.9068, -43.1729], 12);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+            
+            markersLayer = L.layerGroup().addTo(map);
+            routesLayer = L.layerGroup().addTo(map);
+        }
+        
+        // Conectar ao servidor
+        function connectSocket() {
+            socket = io();
+            
+            socket.on('connect', function() {
+                console.log('✅ Conectado ao servidor');
+                updateStatusBadge('conectado', 'Conectado');
+            });
+            
+            socket.on('disconnect', function() {
+                console.log('❌ Desconectado do servidor');
+                updateStatusBadge('desconectado', 'Desconectado');
+            });
+            
+            socket.on('update_mapa', function(data) {
+                updateMap(data);
+            });
+            
+            socket.on('monitoring_started', function(data) {
+                console.log('📍 Monitoramento iniciado para:', data.linhas);
+                updateStatusBadge('monitorando', `Monitorando ${data.linhas.length} linha(s)`);
+                document.getElementById('btnIniciar').disabled = true;
+                document.getElementById('btnParar').disabled = false;
+                isMonitoring = true;
+            });
+            
+            socket.on('monitoring_stopped', function() {
+                console.log('⛔ Monitoramento parado');
+                updateStatusBadge('conectado', 'Parado');
+                document.getElementById('btnIniciar').disabled = false;
+                document.getElementById('btnParar').disabled = true;
+                isMonitoring = false;
+            });
+            
+            socket.on('error', function(data) {
+                showError(data.message);
+            });
+        }
+        
+        // Atualizar badge de status
+        function updateStatusBadge(status, text) {
+            const badge = document.getElementById('statusBadge');
+            badge.className = 'status-badge ' + status;
+            badge.textContent = '● ' + text;
+        }
+        
+        // Carregar linhas disponíveis
+        function loadLinhas() {
+            fetch('/api/linhas')
+                .then(r => r.json())
+                .then(linhas => {
+                    const grid = document.getElementById('linhasGrid');
+                    grid.innerHTML = '';
+                    
+                    linhas.forEach(linha => {
+                        const btn = document.createElement('button');
+                        btn.className = 'linha-btn';
+                        btn.textContent = linha;
+                        btn.onclick = (e) => {
+                            e.preventDefault();
+                            toggleLinha(linha, btn);
+                        };
+                        grid.appendChild(btn);
+                    });
+                });
+        }
+        
+        // Toggle seleção de linha
+        function toggleLinha(linha, btnElement) {
+            const index = selectedLinhas.indexOf(linha);
+            
+            if (index === -1) {
+                // Adicionar à seleção
+                selectedLinhas.push(linha);
+                btnElement.classList.add('active');
+                showSuccess(`Linha ${linha} adicionada - Monitorando...`);
+                
+                // Iniciar monitoramento automaticamente com delay para socket estar pronto
+                setTimeout(() => {
+                    if (socket && socket.connected) {
+                        const intervalo = parseInt(document.getElementById('intervaloInput').value);
+                        socket.emit('start_monitoring', {
+                            'linhas': selectedLinhas,
+                            'intervalo': intervalo
+                        });
+                    } else {
+                        console.warn('Socket não está conectado ainda');
+                    }
+                }, 100);
+            } else {
+                // Remover da seleção
+                selectedLinhas.splice(index, 1);
+                btnElement.classList.remove('active');
+                showSuccess(`Linha ${linha} removida`);
+                
+                // Se houver outras linhas selecionadas, reiniciar monitoramento
+                // Se não houver mais linhas, parar monitoramento
+                setTimeout(() => {
+                    if (socket && socket.connected) {
+                        if (selectedLinhas.length > 0) {
+                            const intervalo = parseInt(document.getElementById('intervaloInput').value);
+                            socket.emit('start_monitoring', {
+                                'linhas': selectedLinhas,
+                                'intervalo': intervalo
+                            });
+                        } else {
+                            socket.emit('stop_monitoring');
+                        }
+                    }
+                }, 100);
+            }
+            
+            // Atualizar display de selecionadas
+            const display = document.getElementById('selectedDisplay');
+            if (selectedLinhas.length === 0) {
+                display.textContent = 'Nenhuma linha selecionada';
+            } else {
+                display.textContent = selectedLinhas.join(', ');
+            }
+            
+            // Atualizar status
+            document.getElementById('statusLinha').textContent = 
+                selectedLinhas.length > 0 ? selectedLinhas.join(', ') : '-';
+        }
+        
+        // Iniciar monitoramento
+        function iniciarMonitoramento() {
+            if (selectedLinhas.length === 0) {
+                showError('Selecione pelo menos uma linha!');
+                return;
+            }
+            
+            const intervalo = parseInt(document.getElementById('intervaloInput').value);
+            socket.emit('start_monitoring', {
+                'linhas': selectedLinhas,
+                'intervalo': intervalo
+            });
+        }
+        
+        // Parar monitoramento
+        function pararMonitoramento() {
+            socket.emit('stop_monitoring');
+        }
+        
+        // Atualizar mapa
+        function updateMap(data) {
+            // Atualizar status
+            document.getElementById('statusLinha').textContent = data.linhas_monitoradas.join(', ');
+            document.getElementById('statusOnibus').textContent = data.total_onibus;
+            document.getElementById('statusRegistros').textContent = data.total_registros;
+            
+            const now = new Date(data.timestamp);
+            document.getElementById('statusTempo').textContent = 
+                now.getHours().toString().padStart(2, '0') + ':' +
+                now.getMinutes().toString().padStart(2, '0') + ':' +
+                now.getSeconds().toString().padStart(2, '0');
+            
+            // Limpar layers antigos
+            markersLayer.clearLayers();
+            routesLayer.clearLayers();
+            busMarkers = {};
+            
+            // Atualizar centro do mapa
+            if (data.center) {
+                map.setView([data.center.lat, data.center.lon], 12);
+            }
+            
+            // Adicionar rotas
+            data.buses.forEach(bus => {
+                if (bus.rota && bus.rota.length > 1) {
+                    const iconMap = {
+                        'blue': '#3388ff',
+                        'green': '#51a751',
+                        'purple': '#9933ff',
+                        'orange': '#ffaa33',
+                        'red': '#ff3333',
+                        'darkblue': '#003366',
+                        'darkgreen': '#004d1a',
+                        'cadetblue': '#5f9ea0',
+                        'darkpurple': '#663399',
+                        'pink': '#ff1493',
+                        'lightblue': '#add8e6',
+                        'lightgreen': '#90ee90',
+                        'black': '#222222'
+                    };
+                    
+                    const routeColor = iconMap[bus.cor] || '#3388ff';
+                    const opacity = bus.parado_muito_tempo ? 0.2 : 0.6;
+                    
+                    const route = L.polyline(bus.rota, {
+                        color: routeColor,
+                        weight: 3,
+                        opacity: opacity,
+                        dashArray: bus.parado_muito_tempo ? '5, 5' : 'none'
+                    });
+                    routesLayer.addLayer(route);
+                }
+            });
+            
+            // Adicionar marcadores
+            const iconMap = {
+                'blue': '#3388ff',
+                'green': '#51a751',
+                'purple': '#9933ff',
+                'orange': '#ffaa33',
+                'red': '#ff3333',
+                'darkblue': '#003366',
+                'darkgreen': '#004d1a',
+                'cadetblue': '#5f9ea0',
+                'darkpurple': '#663399',
+                'pink': '#ff1493',
+                'lightblue': '#add8e6',
+                'lightgreen': '#90ee90',
+                'black': '#222222'
+            };
+            
+            data.buses.forEach(bus => {
+                const color = iconMap[bus.cor] || '#3388ff';
+                const opacity = bus.parado_muito_tempo ? 0.4 : 1.0;
+                const border = bus.parado_muito_tempo ? '4px solid #ff6b6b' : (bus.tem_desvio ? '4px solid #ffa500' : '3px solid white');
+                const bgColor = bus.tem_desvio ? 'linear-gradient(135deg, ' + color + ' 0%, #ffe6cc 100%)' : color;
+                
+                const icon = L.divIcon({
+                    html: `<div style="
+                        background: ${bgColor};
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 50%;
+                        border: ${border};
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        color: white;
+                        font-weight: bold;
+                        font-size: 12px;
+                        box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+                        opacity: ${opacity};
+                        position: relative;
+                    ">🚌${bus.parado_muito_tempo ? '<span style="position: absolute; top: -5px; right: -5px; background: #ff3333; width: 12px; height: 12px; border-radius: 50%; font-size: 8px; display: flex; align-items: center; justify-content: center; color: white;">⏸</span>' : ''}${bus.tem_desvio ? '<span style="position: absolute; top: -5px; left: -5px; background: #ffaa00; width: 14px; height: 14px; border-radius: 50%; font-size: 9px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">⚠</span>' : ''}</div>`,
+                    iconSize: [36, 36],
+                    className: 'bus-marker'
+                });
+                
+                const marker = L.marker([bus.lat, bus.lon], {icon: icon});
+                
+                const statusText = bus.parado_muito_tempo ? 
+                    '🔴 Parado há muito tempo (30+ min)' : 
+                    (bus.estacionado ? '⛔ Parado' : bus.velocidade.toFixed(1) + ' km/h');
+                
+                const desvioText = bus.tem_desvio ? 
+                    `<div style="color: #ff8800; font-weight: bold; margin-top: 5px;">⚠️ Desvio detectado: ${bus.distancia_desvio.toFixed(2)} km da rota padrão</div>` : 
+                    '';
+                
+                const popupContent = `
+                    <div style="font-family: Arial, sans-serif; font-size: 12px;">
+                        <b>Linha ${bus.linha} - Ônibus ${bus.ordem}</b><br>
+                        Sentido: ${bus.sentido}<br>
+                        Velocidade: ${statusText}<br>
+                        Atualizado: ${bus.atualizacao}
+                        ${desvioText}
+                    </div>
+                `;
+                
+                marker.bindPopup(popupContent);
+                markersLayer.addLayer(marker);
+                busMarkers[bus.ordem + '_' + bus.linha] = {bus, marker};
+            });
+            
+            // Atualizar lista de ônibus
+            updateBusesList(data.buses);
+        }
+        
+        // Atualizar lista de ônibus
+        function updateBusesList(buses) {
+            const list = document.getElementById('busesList');
+            list.innerHTML = '';
+            
+            if (buses.length === 0) {
+                list.innerHTML = '<div class="loading">Nenhum ônibus encontrado</div>';
+                return;
+            }
+            
+            // Agrupar por linha
+            const busByLine = {};
+            buses.forEach(bus => {
+                if (!busByLine[bus.linha]) {
+                    busByLine[bus.linha] = [];
+                }
+                busByLine[bus.linha].push(bus);
+            });
+            
+            // Exibir ônibus agrupados por linha
+            Object.entries(busByLine).forEach(([linha, lineBuses]) => {
+                const lineHeader = document.createElement('div');
+                lineHeader.style.cssText = `
+                    padding: 10px 15px;
+                    background: #f0f0f0;
+                    font-weight: bold;
+                    color: #333;
+                    border-left: 4px solid #667eea;
+                    margin-top: 5px;
+                    font-size: 14px;
+                `;
+                lineHeader.textContent = `🚌 Linha ${linha} (${lineBuses.length} ônibus)`;
+                list.appendChild(lineHeader);
+                
+                lineBuses.forEach(bus => {
+                    const item = document.createElement('div');
+                    item.className = 'bus-item';
+                    item.style.marginLeft = '10px';
+                    item.style.marginTop = '2px';
+                    
+                    const iconMap = {
+                        'blue': '#3388ff',
+                        'green': '#51a751',
+                        'purple': '#9933ff',
+                        'orange': '#ffaa33',
+                        'red': '#ff3333',
+                        'darkblue': '#003366',
+                        'darkgreen': '#004d1a',
+                        'cadetblue': '#5f9ea0',
+                        'darkpurple': '#663399',
+                        'pink': '#ff1493',
+                        'lightblue': '#add8e6',
+                        'lightgreen': '#90ee90',
+                        'black': '#222222'
+                    };
+                    
+                    item.style.borderLeftColor = iconMap[bus.cor];
+                    
+                    // Adicionar destaque se houver desvio
+                    if (bus.tem_desvio) {
+                        item.style.backgroundColor = '#fff8e6';
+                        item.style.borderLeftColor = '#ffa500';
+                        item.style.borderLeftWidth = '5px';
+                    }
+                    
+                    // Ajustar opacidade se estiver parado há muito tempo
+                    if (bus.parado_muito_tempo) {
+                        item.style.opacity = '0.5';
+                    }
+                    
+                    const speedClass = bus.estacionado ? 'parado' : '';
+                    let speedText = '';
+                    if (bus.parado_muito_tempo) {
+                        speedText = '🔴 Parado 30+ min';
+                    } else if (bus.estacionado) {
+                        speedText = '⛔ Estacionado';
+                    } else {
+                        speedText = `${bus.velocidade.toFixed(1)} km/h`;
+                    }
+                    
+                    const desvioInfo = bus.tem_desvio ? 
+                        `<div style="color: #ff8800; font-size: 11px; margin-top: 2px; font-weight: bold;">⚠️ Desvio: ${bus.distancia_desvio.toFixed(2)} km</div>` : 
+                        '';
+                    
+                    item.innerHTML = `
+                        <div class="bus-header">
+                            <span class="bus-number">Ônibus ${bus.ordem}</span>
+                            <span class="bus-speed ${speedClass}">${speedText}</span>
+                        </div>
+                        <div class="bus-sentido">→ ${bus.sentido}</div>
+                        <div class="bus-info">
+                            <span>🕐 ${bus.atualizacao}</span>
+                        </div>
+                        ${desvioInfo}
+                    `;
+                    
+                    item.onclick = () => {
+                        const key = bus.ordem + '_' + bus.linha;
+                        if (busMarkers[key]) {
+                            const marker = busMarkers[key].marker;
+                            map.setView([marker.getLatLng().lat, marker.getLatLng().lng], 14);
+                            marker.openPopup();
+                        }
+                    };
+                    
+                    list.appendChild(item);
+                });
+            });
+        }
+        
+        // Mostrar erro
+        function showError(message) {
+            const elem = document.getElementById('errorMessage');
+            elem.textContent = '❌ ' + message;
+            elem.style.display = 'block';
+            setTimeout(() => elem.style.display = 'none', 5000);
+        }
+        
+        // Mostrar sucesso
+        function showSuccess(message) {
+            const elem = document.getElementById('successMessage');
+            elem.textContent = '✅ ' + message;
+            elem.style.display = 'block';
+            setTimeout(() => elem.style.display = 'none', 3000);
+        }
+        
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            loadLinhas();
+            connectSocket();
+        });
+    </script>
+</body>
+</html>
