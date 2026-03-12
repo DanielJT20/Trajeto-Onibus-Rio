@@ -298,7 +298,7 @@ def get_buses_data_multiple(linhas, intervalo=10):
                         # Detectar desvio da rota padrão
                         rota_padrao, distancia_desvio = encontrar_rota_padrao_mais_proxima(
                             str(linha),
-                            str(latest.get('sentido', 'Indeterminado')),
+                            str(latest['sentido']) if 'sentido' in latest.index else 'Indeterminado',
                             float(latest['lat']),
                             float(latest['lon'])
                         )
@@ -312,7 +312,7 @@ def get_buses_data_multiple(linhas, intervalo=10):
                             'linha': str(linha),
                             'lat': float(latest['lat']),
                             'lon': float(latest['lon']),
-                            'sentido': str(latest.get('sentido', 'Indeterminado')),
+                            'sentido': str(latest['sentido']) if 'sentido' in latest.index else 'Indeterminado',
                             'velocidade': float(latest['velocidade']),
                             'estacionado': is_parked,
                             'parado_muito_tempo': is_long_parked,
@@ -347,27 +347,19 @@ def api_linhas():
     return jsonify(LINHAS_DISPONIVEIS)
 
 
+
 @app.route('/api/dados/<linha>')
 def api_dados(linha):
     """API: Retorna dados da linha."""
-    data, error = get_buses_data(linha)
+    data, error = get_buses_data_multiple([linha], intervalo=time_window_minutes)
     if error:
         return jsonify({'error': error}), 500
     return jsonify(data)
-
-
-@socketio.on('connect')
-def handle_connect():
-    """Conectar ao servidor."""
-    print(f"[{datetime.now().strftime('%H:%M:%S')}] 🔗 Cliente conectado")
-    emit('response', {'data': 'Conectado ao servidor'})
-
 
 @socketio.on('disconnect')
 def handle_disconnect():
     """Desconectar do servidor."""
     print(f"[{datetime.now().strftime('%H:%M:%S')}] 📴 Cliente desconectado")
-    
     # Parar monitoramento se havia
     for linha in list(active_monitors.keys()):
         if active_monitors[linha].get('sid') == request.sid:

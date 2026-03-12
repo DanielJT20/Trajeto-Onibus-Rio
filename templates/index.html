@@ -446,8 +446,7 @@
         let markersLayer;
         let routesLayer;
         let selectedLinhas = [];  // Array de linhas selecionadas
-        let busMarkers = {};
-        let isMonitoring = false;
+        let busMarkers = {}; // armazenamos marcadores por ônibus
         
         // Inicializar mapa
         function initMap() {
@@ -483,17 +482,13 @@
             socket.on('monitoring_started', function(data) {
                 console.log('📍 Monitoramento iniciado para:', data.linhas);
                 updateStatusBadge('monitorando', `Monitorando ${data.linhas.length} linha(s)`);
-                document.getElementById('btnIniciar').disabled = true;
-                document.getElementById('btnParar').disabled = false;
-                isMonitoring = true;
+                // início automático quando uma linha é selecionada; não há botões
             });
             
             socket.on('monitoring_stopped', function() {
                 console.log('⛔ Monitoramento parado');
                 updateStatusBadge('conectado', 'Parado');
-                document.getElementById('btnIniciar').disabled = false;
-                document.getElementById('btnParar').disabled = true;
-                isMonitoring = false;
+                // nenhum controle visível para habilitar/visibilizar
             });
             
             socket.on('error', function(data) {
@@ -587,24 +582,8 @@
                 selectedLinhas.length > 0 ? selectedLinhas.join(', ') : '-';
         }
         
-        // Iniciar monitoramento
-        function iniciarMonitoramento() {
-            if (selectedLinhas.length === 0) {
-                showError('Selecione pelo menos uma linha!');
-                return;
-            }
-            
-            const intervalo = parseInt(document.getElementById('intervaloInput').value);
-            socket.emit('start_monitoring', {
-                'linhas': selectedLinhas,
-                'intervalo': intervalo
-            });
-        }
-        
-        // Parar monitoramento
-        function pararMonitoramento() {
-            socket.emit('stop_monitoring');
-        }
+        // as ações de monitoramento agora são disparadas automaticamente ao selecionar/desselecionar linhas
+        // (as antigas funções iniciarMonitoramento/pararMonitoramento foram removidas)
         
         // Atualizar mapa
         function updateMap(data) {
